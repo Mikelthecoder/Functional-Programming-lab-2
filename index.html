@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TASKS — Daily Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg:        #F0EAD9;
+      --paper:     #EAE2CE;
+      --ink:       #1C1A17;
+      --accent:    #B5381C;
+      --green:     #4A6741;
+      --muted:     #8A7F6E;
+      --rule:      #C8BFA8;
+      --border:    #1C1A17;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: 'Courier Prime', monospace;
+      min-height: 100vh;
+    }
+
+    /* Paper grain overlay */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      opacity: 0.045;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── Layout ── */
+    .page {
+      max-width: 660px;
+      margin: 0 auto;
+      padding: 0 28px 80px;
+    }
+
+    /* ── Masthead ── */
+    .masthead {
+      padding: 36px 0 0;
+      border-bottom: 4px double var(--border);
+      margin-bottom: 0;
+    }
+
+    .masthead-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .masthead-meta {
+      font-size: 10.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .masthead-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(64px, 14vw, 100px);
+      font-weight: 900;
+      line-height: 0.88;
+      letter-spacing: -0.025em;
+      text-align: center;
+      margin: 10px 0 14px;
+    }
+
+    .masthead-title .red { color: var(--accent); }
+
+    .masthead-tagline {
+      font-family: 'IM Fell English', serif;
+      font-style: italic;
+      font-size: 13.5px;
+      text-align: center;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      padding-bottom: 18px;
+    }
+
+    /* ── Stats ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 1.5px solid var(--border);
+      margin: 22px 0 0;
+    }
+
+    .stat {
+      padding: 12px 0 10px;
+      text-align: center;
+      border-right: 1.5px solid var(--border);
+    }
+    .stat:last-child { border-right: none; }
+
+    .stat-n {
+      font-family: 'Playfair Display', serif;
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1;
+      display: block;
+      transition: color 0.3s;
+    }
+
+    .stat-n.total   { color: var(--ink); }
+    .stat-n.done    { color: var(--green); }
+    .stat-n.pending { color: var(--accent); }
+
+    .stat-lbl {
+      font-size: 9.5px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: block;
+      margin-top: 3px;
+    }
+
+    /* ── Input ── */
+    .input-section { margin: 24px 0 0; }
+
+    .section-label {
+      font-size: 9.5px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 7px;
+    }
+
+    .input-row {
+      display: flex;
+      border: 2px solid var(--border);
+      overflow: hidden;
+    }
+
+    .task-input {
+      flex: 1;
+      padding: 13px 16px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 15px;
+      border: none;
+      background: var(--paper);
+      color: var(--ink);
+      outline: none;
+      transition: background 0.15s;
+    }
+
+    .task-input:focus { background: #fff; }
+    .task-input::placeholder { color: var(--muted); font-style: italic; }
+
+    .task-input.shake {
+      animation: shake 0.35s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-6px); }
+      40%       { transform: translateX(6px); }
+      60%       { transform: translateX(-4px); }
+      80%       { transform: translateX(4px); }
+    }
+
+    .add-btn {
+      padding: 13px 22px;
+      background: var(--ink);
+      color: var(--bg);
+      border: none;
+      font-family: 'Courier Prime', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .add-btn:hover  { background: var(--accent); }
+    .add-btn:active { filter: brightness(0.85); }
+
+    /* ── Filters ── */
+    .filter-bar {
+      display: flex;
+      gap: 0;
+      border-bottom: 2px solid var(--border);
+      margin-top: 24px;
+    }
+
+    .filter-btn {
+      padding: 9px 20px;
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .filter-btn:hover  { color: var(--ink); }
+
+    .filter-btn.active {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--accent);
+    }
+
+    /* ── Task List ── */
+    .task-list {
+      list-style: none;
+      margin-top: 2px;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 15px 0;
+      border-bottom: 1px solid var(--rule);
+      animation: in 0.22s ease-out both;
+    }
+
+    @keyframes in {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .task-item.removing {
+      animation: out 0.22s ease-in forwards;
+      pointer-events: none;
+    }
+
+    @keyframes out {
+      from { opacity: 1; transform: translateX(0);   max-height: 120px; }
+      to   { opacity: 0; transform: translateX(18px); max-height: 0; padding: 0; border-width: 0; }
+    }
+
+    /* Custom checkbox */
+    .task-check   { display: none; }
+
+    .check-box {
+      display: block;
+      width: 19px;
+      height: 19px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      margin-top: 3px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .check-box::after {
+      content: '';
+      position: absolute;
+      top: 1px;
+      left: 5px;
+      width: 6px;
+      height: 10px;
+      border-right: 2.5px solid #fff;
+      border-bottom: 2.5px solid #fff;
+      transform: rotate(45deg) scale(0);
+      transition: transform 0.15s ease;
+    }
+
+    .task-check:checked + .check-box {
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .task-check:checked + .check-box::after {
+      transform: rotate(45deg) scale(1);
+    }
+
+    /* Task body */
+    .task-body { flex: 1; min-width: 0; }
+
+    .task-text {
+      font-family: 'Courier Prime', monospace;
+      font-size: 15px;
+      line-height: 1.5;
+      display: block;
+      word-break: break-word;
+      transition: color 0.2s;
+    }
+
+    .task-item.done .task-text {
+      color: var(--muted);
+      text-decoration: line-through;
+      text-decoration-color: var(--muted);
+    }
+
+    .task-time {
+      font-size: 9.5px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      opacity: 0.7;
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Delete */
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.12s, color 0.12s;
+      padding: 0 3px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      font-family: 'Courier Prime', monospace;
+    }
+
+    .task-item:hover .del-btn { opacity: 1; }
+    .del-btn:hover { color: var(--accent); }
+
+    /* Empty state */
+    .empty {
+      padding: 52px 0;
+      text-align: center;
+    }
+
+    .empty-glyph {
+      font-family: 'Playfair Display', serif;
+      font-size: 44px;
+      color: var(--muted);
+      opacity: 0.25;
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    .empty-msg {
+      font-family: 'IM Fell English', serif;
+      font-style: italic;
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    /* Bottom actions */
+    .bottom-bar {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 16px;
+      min-height: 32px;
+    }
+
+    .clear-btn {
+      background: none;
+      border: 1.5px solid var(--rule);
+      color: var(--muted);
+      font-family: 'Courier Prime', monospace;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 5px 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+      display: none;
+    }
+
+    .clear-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 52px;
+      border-top: 3px double var(--border);
+      padding-top: 14px;
+      text-align: center;
+    }
+
+    .footer-note {
+      font-size: 9.5px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Column rule decorative line */
+    .ornament {
+      text-align: center;
+      color: var(--muted);
+      font-size: 16px;
+      letter-spacing: 0.6em;
+      margin: 18px 0 0;
+      opacity: 0.5;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- ── Masthead ── -->
+  <header class="masthead">
+    <div class="masthead-row">
+      <span class="masthead-meta" id="datestamp"></span>
+      <span class="masthead-meta">Vol. I &nbsp;·&nbsp; No. 1</span>
+    </div>
+    <h1 class="masthead-title">T<span class="red">A</span>SKS</h1>
+    <p class="masthead-tagline">A personal ledger of things that must be done</p>
+  </header>
+
+  <!-- ── Stats ── -->
+  <div class="stats" role="status" aria-live="polite">
+    <div class="stat">
+      <span class="stat-n total"  id="sTotal">0</span>
+      <span class="stat-lbl">Total</span>
+    </div>
+    <div class="stat">
+      <span class="stat-n done"   id="sDone">0</span>
+      <span class="stat-lbl">Completed</span>
+    </div>
+    <div class="stat">
+      <span class="stat-n pending" id="sPending">0</span>
+      <span class="stat-lbl">Pending</span>
+    </div>
+  </div>
+
+  <!-- ── Input ── -->
+  <section class="input-section" aria-label="Add task">
+    <span class="section-label">New Entry</span>
+    <div class="input-row">
+      <input
+        type="text"
+        class="task-input"
+        id="taskInput"
+        placeholder="Write what must be done…"
+        maxlength="200"
+        autocomplete="off"
+        aria-label="Task description"
+      />
+      <button class="add-btn" id="addBtn" aria-label="Add task">+ Add</button>
+    </div>
+  </section>
+
+  <div class="ornament">— ✦ —</div>
+
+  <!-- ── Filters ── -->
+  <div class="filter-bar" role="tablist" aria-label="Filter tasks">
+    <button class="filter-btn active" data-filter="all"       role="tab" aria-selected="true">All</button>
+    <button class="filter-btn"        data-filter="pending"   role="tab" aria-selected="false">Pending</button>
+    <button class="filter-btn"        data-filter="completed" role="tab" aria-selected="false">Completed</button>
+  </div>
+
+  <!-- ── Task List ── -->
+  <ul class="task-list" id="taskList" role="list" aria-label="Tasks"></ul>
+
+  <!-- ── Bottom bar ── -->
+  <div class="bottom-bar">
+    <button class="clear-btn" id="clearBtn">Clear Completed</button>
+  </div>
+
+  <!-- ── Footer ── -->
+  <footer>
+    <p class="footer-note">Built with functional programming &mdash; immutability &amp; pure functions</p>
+  </footer>
+
+</div>
+
+<script>
+// ================================================================
+//  FUNCTIONAL PROGRAMMING CORE
+//  All logic lives in pure, stateless functions.
+//  State is never mutated — always replaced with new objects/arrays.
+// ================================================================
+
+// ── Pure helpers ────────────────────────────────────────────────
+
+/** Escape HTML to prevent XSS */
+const escHtml = (s) =>
+  s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+   .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+
+/** Format a Date to HH:MM */
+const fmtTime = (d) =>
+  new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** Generate a simple unique ID */
+const uid = () =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// ── Pure task operations ─────────────────────────────────────────
+
+/** Returns a new immutable task object */
+const mkTask = (text) => ({
+  id:        uid(),
+  text:      text.trim(),
+  completed: false,
+  createdAt: new Date(),
+});
+
+/** addTask :: ([Task], String) -> [Task]  — pure */
+const addTask = (tasks, text) =>
+  text.trim() ? [...tasks, mkTask(text)] : tasks;
+
+/** toggleTask :: ([Task], String) -> [Task]  — uses map (HOF) */
+const toggleTask = (tasks, id) =>
+  tasks.map(t => t.id === id ? { ...t, completed: !t.completed } : t);
+
+/** removeTask :: ([Task], String) -> [Task]  — uses filter (HOF) */
+const removeTask = (tasks, id) =>
+  tasks.filter(t => t.id !== id);
+
+/** clearCompleted :: [Task] -> [Task]  — uses filter (HOF) */
+const clearCompleted = (tasks) =>
+  tasks.filter(t => !t.completed);
+
+/** filterTasks :: ([Task], String) -> [Task]  — higher-order dispatch */
+const filterTasks = (tasks, mode) => ({
+  all:       () => tasks,
+  completed: () => tasks.filter(t => t.completed),
+  pending:   () => tasks.filter(t => !t.completed),
+}[mode] || (() => tasks))();
+
+/** computeStats :: [Task] -> Stats  — uses reduce (HOF) */
+const computeStats = (tasks) =>
+  tasks.reduce(
+    (acc, t) => ({
+      total:     acc.total + 1,
+      completed: acc.completed + (t.completed ? 1 : 0),
+      pending:   acc.pending   + (t.completed ? 0 : 1),
+    }),
+    { total: 0, completed: 0, pending: 0 }
+  );
+
+// ================================================================
+//  STATE  — single immutable source of truth
+// ================================================================
+
+let state = {
+  tasks:  [],
+  filter: 'all',
+};
+
+/** Immutable state update — creates a new state, then re-renders */
+const setState = (patch) => {
+  state = { ...state, ...patch };
+  render();
+};
+
+// ================================================================
+//  RENDER  — pure state → DOM transformation
+// ================================================================
+
+/** Build a single <li> element for a task */
+const buildTaskEl = (task) => {
+  const li = document.createElement('li');
+  li.className = 'task-item' + (task.completed ? ' done' : '');
+  li.dataset.id = task.id;
+  li.setAttribute('role', 'listitem');
+
+  li.innerHTML = `
+    <input type="checkbox" class="task-check" id="c-${task.id}"
+           ${task.completed ? 'checked' : ''} aria-label="Toggle task" />
+    <label class="check-box" for="c-${task.id}"></label>
+    <div class="task-body">
+      <span class="task-text">${escHtml(task.text)}</span>
+      <span class="task-time">${fmtTime(task.createdAt)}</span>
+    </div>
+    <button class="del-btn" aria-label="Delete task">×</button>
+  `;
+
+  li.querySelector('.task-check').addEventListener('change', () => {
+    setState({ tasks: toggleTask(state.tasks, task.id) });
+  });
+
+  li.querySelector('.del-btn').addEventListener('click', () => {
+    const el = document.querySelector(`[data-id="${task.id}"]`);
+    if (!el) return;
+    el.classList.add('removing');
+    el.addEventListener('animationend', () => {
+      setState({ tasks: removeTask(state.tasks, task.id) });
+    }, { once: true });
+  });
+
+  return li;
+};
+
+/** Main render — called after every state change */
+const render = () => {
+  const list    = document.getElementById('taskList');
+  const stats   = computeStats(state.tasks);
+  const visible = filterTasks(state.tasks, state.filter);
+
+  // Update stats
+  document.getElementById('sTotal').textContent   = stats.total;
+  document.getElementById('sDone').textContent    = stats.completed;
+  document.getElementById('sPending').textContent = stats.pending;
+
+  // Render tasks using map (HOF)
+  list.innerHTML = '';
+
+  if (visible.length === 0) {
+    const empty = document.createElement('li');
+    empty.innerHTML = `
+      <div class="empty">
+        <span class="empty-glyph">◻</span>
+        <span class="empty-msg">${
+          state.filter === 'completed' ? 'No completed tasks yet.' :
+          state.filter === 'pending'   ? 'All tasks are complete — well done.' :
+                                         'The ledger is empty. Add your first entry.'
+        }</span>
+      </div>`;
+    list.appendChild(empty);
+  } else {
+    visible.map(buildTaskEl).forEach(el => list.appendChild(el));
+  }
+
+  // Sync filter tab states
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    const active = btn.dataset.filter === state.filter;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  // Show "Clear Completed" only when relevant
+  document.getElementById('clearBtn').style.display =
+    stats.completed > 0 ? 'block' : 'none';
+};
+
+// ================================================================
+//  EVENT WIRING
+// ================================================================
+
+const handleAdd = () => {
+  const input = document.getElementById('taskInput');
+  const text  = input.value.trim();
+  if (!text) {
+    input.classList.remove('shake');
+    void input.offsetWidth;           // force reflow to restart animation
+    input.classList.add('shake');
+    return;
+  }
+  setState({ tasks: addTask(state.tasks, text) });
+  input.value = '';
+  input.focus();
+};
+
+document.getElementById('addBtn').addEventListener('click', handleAdd);
+
+document.getElementById('taskInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') handleAdd();
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => setState({ filter: btn.dataset.filter }));
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  setState({ tasks: clearCompleted(state.tasks) });
+});
+
+// ================================================================
+//  INIT
+// ================================================================
+
+// Live date stamp
+document.getElementById('datestamp').textContent =
+  new Date().toLocaleDateString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+
+// Seed initial tasks using reduce (HOF) — immutable chain
+const seeds = [
+  'Study functional programming principles',
+  'Complete the web application lab',
+  'Review map, filter, and reduce (HOFs)',
+];
+
+setState({
+  tasks: seeds.reduce((acc, text) => addTask(acc, text), []),
+});
+</script>
+</body>
+</html>
